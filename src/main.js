@@ -12,7 +12,7 @@ const COLORS = ['#e6194b', '#2f6fed', '#f58231', '#8e24aa', '#009e73', '#d4a000'
 const HINTS = {
   pan: 'Pan and zoom. Drag the dots of the selected measurement to adjust it.',
   line: 'Click two points to measure the distance between them.',
-  path: 'Click to add points along a route. Double-click, or press Finish or Enter, to end it.',
+  path: 'Click to add points along a route. Click the last dot again (or double-click), or press Finish or Enter, to end it.',
   trace: 'Press and drag to trace a curve. Release to finish. Switch to Move to pan.',
 };
 
@@ -125,7 +125,12 @@ function drawMarkers() {
       renderList();
     });
     marker.on('dragend', save);
-    element.addEventListener('click', (e) => e.stopPropagation());
+    element.addEventListener('click', (e) => {
+      e.stopPropagation();
+      // Clicking (or double-clicking) the last dot of a path ends it. The dot sits under the
+      // cursor after the first click, so the map never sees the second click of a double-click.
+      if (state.draft?.type === 'path' && i === last && last > 0) finishDraft();
+    });
     markers.push(marker);
   });
 }

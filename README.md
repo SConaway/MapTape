@@ -12,3 +12,15 @@ Measure distances on a map: two points, a clicked path, or a freehand trace. Kee
   non-commercial use. Before publishing widely, read Esri's terms and set `VITE_ARCGIS_KEY` (see `.env.example`).
 - Distances are geodesic on the WGS84 ellipsoid and ignore elevation.
 - Measurements are saved in the browser's localStorage. Export/import as GeoJSON.
+
+
+## Deploy (Cloudflare Workers)
+
+In the Cloudflare dashboard, import this repository under Workers & Pages, then set:
+
+- Project name: `maptape`
+- Build command: `npm test && npm run build`
+- Deploy command: `npx wrangler deploy`
+- Optional build variable: `VITE_ARCGIS_KEY`
+
+Every push to `main` then deploys. To deploy by hand: `npx wrangler login`, then `npm run deploy`.

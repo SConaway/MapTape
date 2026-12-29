@@ -2,6 +2,9 @@
 
 **Live: <https://maptape.stevenconaway.me>**
 
+> This is an exclusively vibe-coded application, all written by Claude. Please file an issue (or open a PR)
+> for anything you find, and I'll resolve them as I can.
+
 Measure distances on a map: two points, a clicked path, or a freehand trace. Keep several and compare them.
 **Share link** puts your measurements in the URL's `#` fragment, which browsers don't send to the server.
 Anyone opening it gets them added alongside their own.

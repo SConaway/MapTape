@@ -3,6 +3,9 @@
   // Must match the project name in the Cloudflare dashboard.
   "name": "maptape",
   "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "maptape.stevenconaway.me", "custom_domain": true }],
+  // Declaring routes would otherwise turn the workers.dev address off.
+  "workers_dev": true,
   // Static files only: no Worker script.
   "assets": { "directory": "./dist" }
 }

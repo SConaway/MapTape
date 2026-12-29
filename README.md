@@ -1,5 +1,7 @@
 # MapTape
 
+**Live: <https://maptape.stevenconaway.me>**
+
 Measure distances on a map: two points, a clicked path, or a freehand trace. Keep several and compare them.
 **Share link** puts your measurements in the URL's `#` fragment, which browsers don't send to the server.
 Anyone opening it gets them added alongside their own.
@@ -27,3 +29,7 @@ In the Cloudflare dashboard, import this repository under Workers & Pages, then 
 - Optional build variable: `VITE_ARCGIS_KEY`
 
 Every push to `main` then deploys. To deploy by hand: `npx wrangler login`, then `npm run deploy`.
+
+## License
+
+[MIT](LICENSE) for the code. Map data and imagery keep their providers' terms (see above).

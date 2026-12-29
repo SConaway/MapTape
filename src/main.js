@@ -10,10 +10,10 @@ const $ = (s) => document.querySelector(s);
 const STORE = 'maptape.v1';
 const COLORS = ['#e6194b', '#2f6fed', '#f58231', '#8e24aa', '#009e73', '#d4a000'];
 const HINTS = {
-  pan: 'Pan and zoom. Drag the dots of the selected measurement to adjust it.',
+  pan: 'Pan and zoom. Drag the dots of a line or path to adjust it.',
   line: 'Click two points to measure the distance between them.',
   path: 'Click to add points along a route. Click the last dot again (or double-click), or press Finish or Enter, to end it.',
-  trace: 'Press and drag to trace a curve. Release to finish. Switch to Move to pan.',
+  trace: 'Drag to trace a curve. To keep going after releasing, drag from its end dot. Switch to Move to pan.',
 };
 
 const saved = load();
@@ -92,18 +92,19 @@ const feature = (item, sel) => ({
 
 function drawLines() {
   if (!ready) return;
-  const features = state.items.filter((i) => !i.hidden).map((i) => feature(i, i.id === state.selected));
+  const features = state.items.filter((i) => !i.hidden && i.id !== state.draft?.id).map((i) => feature(i, i.id === state.selected));
   const d = state.draft;
   if (d) {
     const points = state.hover && d.type !== 'trace' ? [...d.points, state.hover] : d.points;
-    if (points.length > 1) features.push(feature({ id: 'draft', color: nextColor(), points }, true));
+    if (points.length > 1) features.push(feature({ id: 'draft', color: d.color ?? nextColor(), points }, true));
     $('#hint').textContent = points.length > 1 ? `${formatDistance(pathMeters(points), state.units)} so far` : HINTS[state.tool];
   }
   map.getSource('lines').setData(collection(features));
 }
 
-// Draggable dots: all of a draft or a selected line/path, only the ends of a trace.
+// Dots: every point of a line or path (draggable), only the ends of a trace.
 let markers = [];
+let dragging = false;
 function drawMarkers() {
   markers.forEach((m) => m.remove());
   markers = [];
@@ -116,20 +117,23 @@ function drawMarkers() {
     const element = document.createElement('div');
     element.className = 'vertex';
     element.style.borderColor = color;
-    const draggable = !state.draft && target.type !== 'trace';
+    const draggable = target.type !== 'trace';
     const marker = new Marker({ element, draggable }).setLngLat(p).addTo(map);
+    let dragged = false; // a drag ends in a click event, which must not finish the path
+    element.addEventListener('pointerdown', () => { dragged = false; });
+    marker.on('dragstart', () => { dragged = dragging = true; state.hover = null; });
     marker.on('drag', () => {
       const { lng, lat } = marker.getLngLat();
       target.points[i] = [lng, lat];
       drawLines();
       renderList();
     });
-    marker.on('dragend', save);
+    marker.on('dragend', () => { dragging = false; save(); });
     element.addEventListener('click', (e) => {
       e.stopPropagation();
       // Clicking (or double-clicking) the last dot of a path ends it. The dot sits under the
       // cursor after the first click, so the map never sees the second click of a double-click.
-      if (state.draft?.type === 'path' && i === last && last > 0) finishDraft();
+      if (!dragged && state.draft?.type === 'path' && i === last && last > 0) finishDraft();
     });
     markers.push(marker);
   });
@@ -146,6 +150,7 @@ function renderList() {
     const li = document.createElement('li');
     li.className = `${item.id === state.selected ? 'sel' : ''} ${item.hidden ? 'off' : ''}`;
     li.innerHTML = `<div class="row"><input type="color"><input type="text">
+      <button data-a="more" title="Continue from the end">＋</button>
       <button data-a="zoom" title="Zoom to">⌖</button>
       <button data-a="hide" title="Show or hide">${item.hidden ? '○' : '●'}</button>
       <button data-a="del" title="Delete">✕</button></div>
@@ -168,6 +173,8 @@ function renderList() {
     bar.style.width = `${item.hidden || !max ? 0 : Math.max(2, (m / max) * 100)}%`;
     li.onclick = (e) => {
       const action = e.target.dataset.a;
+      if (action === 'more') return continueItem(item);
+      if (action === 'del' && state.draft?.id === item.id) state.draft = null;
       if (action === 'del') state.items = state.items.filter((i) => i !== item);
       else if (action === 'hide') item.hidden = !item.hidden;
       else if (action === 'zoom') zoomTo(item);
@@ -208,7 +215,28 @@ function addItem(type, points) {
 function finishDraft() {
   const d = state.draft;
   state.draft = state.hover = null;
-  if (d && d.points.length > 1 && pathMeters(d.points) > 0) addItem(d.type, d.points);
+  if (d && d.points.length > 1 && pathMeters(d.points) > 0) {
+    if (!d.id) addItem(d.type, d.points);
+    else {
+      const item = state.items.find((i) => i.id === d.id);
+      if (item) Object.assign(item, { type: d.type, points: d.points });
+      state.selected = d.id;
+    }
+  }
+  render();
+}
+
+// Resume a finished measurement from its end. Traces resume by dragging from the end dot.
+function continueItem(item) {
+  setTool(item.type === 'trace' ? 'trace' : 'path'); // also finishes any draft in progress
+  item.hidden = false;
+  if (item.type === 'trace') state.selected = item.id;
+  else {
+    state.selected = null;
+    state.draft = { id: item.id, color: item.color, type: 'path', points: [...item.points] };
+  }
+  const end = item.points.at(-1);
+  if (!map.getBounds().contains(end)) map.panTo(end);
   render();
 }
 
@@ -239,7 +267,7 @@ map.on('click', (e) => {
   }
 });
 map.on('mousemove', (e) => {
-  if (!state.draft || state.draft.type === 'trace') return;
+  if (dragging || !state.draft || state.draft.type === 'trace') return;
   state.hover = [e.lngLat.lng, e.lngLat.lat];
   drawLines();
 });
@@ -261,9 +289,18 @@ surface.addEventListener('pointerdown', (e) => {
   if (state.tool !== 'trace' || pointer !== null || e.button !== 0) return;
   pointer = e.pointerId;
   surface.setPointerCapture(pointer);
+  const px = at(e);
+  // pressing on the end dot of the selected trace continues it
+  const prev = state.items.find((i) => i.id === state.selected && i.type === 'trace' && !i.hidden);
+  const end = prev && map.project(prev.points.at(-1));
   state.selected = null;
-  state.draft = { type: 'trace', points: [] };
-  addTracePoint(at(e));
+  if (end && Math.hypot(end.x - px[0], end.y - px[1]) <= 15) {
+    state.draft = { id: prev.id, color: prev.color, type: 'trace', points: [...prev.points] };
+    lastPx = [end.x, end.y];
+  } else {
+    state.draft = { type: 'trace', points: [] };
+    addTracePoint(px);
+  }
   drawMarkers();
 });
 surface.addEventListener('pointermove', (e) => {
@@ -302,7 +339,7 @@ $('#undo').onclick = () => {
 $('#clear').onclick = () => {
   if (!state.items.length || !confirm('Delete all measurements?')) return;
   state.items = [];
-  state.selected = null;
+  state.selected = state.draft = null;
   render();
 };
 $('#export').onclick = () => {

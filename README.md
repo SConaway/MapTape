@@ -1,6 +1,7 @@
 # MapTape
 
 Measure distances on a map: two points, a clicked path, or a freehand trace. Keep several and compare them.
+Drag dots to adjust a line or path. Press ＋ on a measurement to continue it (for a trace, then drag from its end dot).
 
     npm install
     npm run dev      # http://localhost:5173

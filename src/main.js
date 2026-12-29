@@ -3,6 +3,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { pathMeters, densify, formatDistance } from './geo.js';
+import { encodeShare, decodeShare, mergeShared } from './share.js';
 
 setWorkerUrl(workerUrl);
 
@@ -376,6 +377,49 @@ $('#import').onchange = async (e) => {
     alert('That file has no GeoJSON lines to import.');
   }
 };
+async function shareUrl() {
+  const { lng, lat } = map.getCenter();
+  const { items, units, basemap } = state;
+  const text = await encodeShare({ items, units, basemap, view: [+lng.toFixed(5), +lat.toFixed(5), +map.getZoom().toFixed(2)] });
+  return `${location.origin}${location.pathname}#s=${text}`;
+}
+$('#share').onclick = async () => {
+  if (state.draft) finishDraft();
+  const url = shareUrl();
+  const flash = (label) => {
+    $('#share').textContent = label;
+    setTimeout(() => { $('#share').textContent = 'Share link'; }, 2000);
+  };
+  try {
+    // handing the clipboard a promise keeps Safari's "from a click" permission while we compress
+    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': url.then((u) => new Blob([u], { type: 'text/plain' })) })]);
+    flash('Link copied');
+  } catch {
+    prompt('Copy this link:', await url);
+  }
+};
+
+// Open a share link, then drop the hash so a reload doesn't bring back deleted items.
+async function openShared() {
+  if (!location.hash.startsWith('#s=')) return;
+  const text = location.hash.slice(3);
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const shared = await decodeShare(text);
+    state.draft = state.hover = null;
+    const { items, first } = mergeShared(state.items, shared.items);
+    state.items = items;
+    state.selected = first;
+    if (shared.units) { state.units = shared.units; scale.setUnit(state.units); }
+    if (shared.basemap) setBasemap(shared.basemap);
+    if (shared.view) map.jumpTo(shared.view);
+    setTool('pan');
+  } catch {
+    alert('That share link is damaged or incomplete.');
+  }
+}
+addEventListener('hashchange', openShared);
+
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
   const tool = { l: 'line', p: 'path', t: 'trace' }[e.key];
@@ -389,3 +433,4 @@ addEventListener('keydown', (e) => {
 });
 
 setTool('line');
+openShared();

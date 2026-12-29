@@ -1,6 +1,8 @@
 # MapTape
 
 Measure distances on a map: two points, a clicked path, or a freehand trace. Keep several and compare them.
+**Share link** puts your measurements in the URL's `#` fragment, which browsers don't send to the server.
+Anyone opening it gets them added alongside their own.
 Drag dots to adjust a line or path. Press ＋ on a measurement to continue it (for a trace, then drag from its end dot).
 
     npm install

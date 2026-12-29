@@ -3,13 +3,16 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
 import { pathMeters, densify, formatDistance } from './geo.js';
-import { encodeShare, decodeShare, mergeShared } from './share.js';
+import { encodeShare, decodeShare, mergeShared, makeId, COLORS } from './share.js';
 
 setWorkerUrl(workerUrl);
 
+// Plain http loses the clipboard and other browser features, so move to https.
+// localhost counts as secure; the dev server is left alone.
+if (import.meta.env.PROD && !isSecureContext) location.replace(location.href.replace(/^http:/, 'https:'));
+
 const $ = (s) => document.querySelector(s);
 const STORE = 'maptape.v1';
-const COLORS = ['#e6194b', '#2f6fed', '#f58231', '#8e24aa', '#009e73', '#d4a000'];
 const HINTS = {
   pan: 'Pan and zoom. Drag the dots of a line or path to adjust it.',
   line: 'Click two points to measure the distance between them.',
@@ -193,6 +196,8 @@ function render() {
   }
   $('#draftbar').hidden = !state.draft || state.tool === 'trace';
   $('#hint').textContent = HINTS[state.tool];
+  $('#panel').classList.toggle('has-items', state.items.length > 0);
+  $('#panel').classList.toggle('drafting', !!state.draft);
   drawLines();
   drawMarkers();
   renderList();
@@ -208,7 +213,7 @@ function zoomTo(item) {
 
 function addItem(type, points) {
   const n = state.items.reduce((max, i) => Math.max(max, Number(/^Measure (\d+)$/.exec(i.name)?.[1] ?? 0)), 0);
-  const item = { id: crypto.randomUUID(), type, points, color: nextColor(), name: `Measure ${n + 1}` };
+  const item = { id: makeId(), type, points, color: nextColor(), name: `Measure ${n + 1}` };
   state.items.push(item);
   state.selected = item.id;
 }
@@ -225,6 +230,7 @@ function finishDraft() {
     }
   }
   render();
+  $('#list li.sel')?.scrollIntoView({ block: 'nearest' }); // bring the new result into view
 }
 
 // Resume a finished measurement from its end. Traces resume by dragging from the end dot.
@@ -244,6 +250,7 @@ function continueItem(item) {
 function setTool(tool) {
   if (state.draft) finishDraft();
   state.tool = tool;
+  map.getCanvasContainer().classList.toggle('tracing', tool === 'trace');
   const drawing = tool !== 'pan';
   map.getCanvas().style.cursor = drawing ? 'crosshair' : '';
   if (tool === 'trace') { map.dragPan.disable(); map.touchZoomRotate.disable(); }

@@ -28,3 +28,14 @@ test('merge keeps my items, ignores repeats, copies changed ones', async () => {
   const both = mergeShared(mine, shared, () => 'b');
   assert.deepEqual(both.items.map((i) => [i.id, i.name]), [['a', 'renamed'], ['b', 'Río ✓']]);
 });
+test('shared items never reuse a taken name or color, and reopening adds nothing', () => {
+  const mine = [{ ...item, id: 'm', name: 'Measure 1' }, { ...item, id: 'n', name: 'Home', type: 'path' }];
+  const shared = [
+    { ...item, id: 's', name: 'Measure 1', points: [[0, 0], [1, 1]] },
+    { ...item, id: 't', name: 'Home', points: [[0, 0], [2, 2]] },
+  ];
+  const once = mergeShared(mine, shared).items;
+  assert.deepEqual(once.map((i) => i.name), ['Measure 1', 'Home', 'Measure 2', 'Home (2)']);
+  assert.equal(new Set(once.slice(1).map((i) => i.color)).size, 3);
+  assert.equal(mergeShared(once, shared).items.length, 4);
+});

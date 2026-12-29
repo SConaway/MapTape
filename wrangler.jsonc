@@ -6,6 +6,7 @@
   "routes": [{ "pattern": "maptape.stevenconaway.me", "custom_domain": true }],
   // Declaring routes would otherwise turn the workers.dev address off.
   "workers_dev": true,
-  // Static files only: no Worker script.
-  "assets": { "directory": "./dist" }
+  // The Worker only redirects http to https, then serves the static files.
+  "main": "worker/index.js",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true }
 }

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MapTape</title>
+</head>
+<body>
+  <div id="map"></div>
+  <aside id="panel">
+    <header>
+      <h1>MapTape</h1>
+      <div class="seg" id="basemap">
+        <button data-v="street">Map</button><button data-v="satellite">Satellite</button>
+      </div>
+      <div class="seg" id="units">
+        <button data-v="imperial">mi</button><button data-v="metric">km</button>
+      </div>
+    </header>
+    <div class="seg tools" id="tools">
+      <button data-v="pan" title="Esc">Move</button>
+      <button data-v="line" title="L">Two points</button>
+      <button data-v="path" title="P">Path</button>
+      <button data-v="trace" title="T">Trace</button>
+    </div>
+    <p id="hint"></p>
+    <div id="draftbar" hidden><button id="finish">Finish</button><button id="undo">Undo point</button><button id="cancel">Cancel</button></div>
+    <ol id="list"></ol>
+    <footer>
+      <button id="export">Export GeoJSON</button>
+      <label class="btn">Import<input type="file" id="import" accept=".json,.geojson" hidden></label>
+      <button id="clear">Clear all</button>
+    </footer>
+  </aside>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

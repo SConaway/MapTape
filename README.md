@@ -1,1 +1,14 @@
 # MapTape
+
+Measure distances on a map: two points, a clicked path, or a freehand trace. Keep several and compare them.
+
+    npm install
+    npm run dev      # http://localhost:5173
+    npm test
+    npm run build    # static site in dist/
+
+- Street map: OpenStreetMap standard tiles. Fine for light use; see the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
+- Satellite: Esri World Imagery (OpenStreetMap has no imagery). The key-less endpoint is for personal,
+  non-commercial use. Before publishing widely, read Esri's terms and set `VITE_ARCGIS_KEY` (see `.env.example`).
+- Distances are geodesic on the WGS84 ellipsoid and ignore elevation.
+- Measurements are saved in the browser's localStorage. Export/import as GeoJSON.
